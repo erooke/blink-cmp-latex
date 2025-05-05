@@ -6,7 +6,13 @@ local symbols
 
 ---@param ctx blink.cmp.Context
 ---@return blink.cmp.CompletionItem
-local function symbol_to_item(symbol, ctx)
+local function symbol_to_item(symbol, ctx, insert_command)
+	local new_text = symbol.symbol
+
+	if insert_command then
+		new_text = symbol.command
+	end
+
 	return {
 		-- Label of the item in the UI
 		label = symbol.symbol .. " " .. symbol.command,
@@ -20,7 +26,7 @@ local function symbol_to_item(symbol, ctx)
 
 		-- Text to be inserted when accepting the item using ONE of:
 		textEdit = {
-			newText = symbol.symbol,
+			newText = new_text,
 			range = {
 				start = { line = ctx.cursor[1] - 1, character = ctx.bounds.start_col - 2 },
 				["end"] = { line = ctx.cursor[1] - 1, character = ctx.cursor[2] },
@@ -33,6 +39,8 @@ end
 -- You may also accept a second argument `config`, to get the full
 -- `sources.providers.your_provider` table
 function source.new(opts)
+	vim.validate("blink-cmp-latex.opts.insert_command", opts.insert_command, { "boolean" }, true)
+
 	local self = setmetatable({}, { __index = source })
 	self.opts = opts
 
@@ -64,7 +72,7 @@ function source:get_completions(ctx, callback)
 
 	if is_triggered then
 		for _, symbol in pairs(symbols) do
-			local item = symbol_to_item(symbol, ctx)
+			local item = symbol_to_item(symbol, ctx, self.opts.insert_command)
 			table.insert(items, item)
 		end
 	end
