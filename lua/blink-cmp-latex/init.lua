@@ -39,7 +39,7 @@ end
 -- You may also accept a second argument `config`, to get the full
 -- `sources.providers.your_provider` table
 function source.new(opts)
-	vim.validate("blink-cmp-latex.opts.insert_command", opts.insert_command, { "boolean" }, true)
+	vim.validate("blink-cmp-latex.opts.insert_command", opts.insert_command, { "boolean", "function" }, true)
 
 	local self = setmetatable({}, { __index = source })
 	self.opts = opts
@@ -70,9 +70,17 @@ function source:get_completions(ctx, callback)
 		ctx.line:sub(ctx.bounds.start_col - 1, ctx.bounds.start_col - 1)
 	)
 
+	local insert_command
+
+	if type(self.opts.insert_command) == "function" then
+		insert_command = self.opts.insert_command(ctx)
+	else
+		insert_command = self.opts.insert_command
+	end
+
 	if is_triggered then
 		for _, symbol in pairs(symbols) do
-			local item = symbol_to_item(symbol, ctx, self.opts.insert_command)
+			local item = symbol_to_item(symbol, ctx, insert_command)
 			table.insert(items, item)
 		end
 	end
