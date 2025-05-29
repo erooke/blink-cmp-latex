@@ -2,6 +2,19 @@
 --- @class blink.cmp.Source
 local source = {}
 
+---@param ctx blink.cmp.Context
+local function trigger_length(ctx)
+	if ctx.trigger.initial_character == "\\" then
+		return 1
+	end
+
+	if ctx.line:sub(ctx.bounds.start_col - 2, ctx.bounds.start_col - 1) == "\\^" then
+		return 2
+	end
+
+	return 0
+end
+
 local symbols
 
 ---@param ctx blink.cmp.Context
@@ -28,7 +41,7 @@ local function symbol_to_item(symbol, ctx, insert_command)
 		textEdit = {
 			newText = new_text,
 			range = {
-				start = { line = ctx.cursor[1] - 1, character = ctx.bounds.start_col - 2 },
+				start = { line = ctx.cursor[1] - 1, character = ctx.bounds.start_col - trigger_length(ctx) - 1 },
 				["end"] = { line = ctx.cursor[1] - 1, character = ctx.cursor[2] },
 			},
 		},
@@ -53,7 +66,7 @@ end
 
 -- Non-alphanumeric characters that trigger the source
 function source:get_trigger_characters()
-	return { "\\" }
+	return { "\\", "^" }
 end
 
 function source:get_completions(ctx, callback)
@@ -65,10 +78,7 @@ function source:get_completions(ctx, callback)
 	--- @type lsp.CompletionItem[]
 	local items = {}
 
-	local is_triggered = vim.list_contains(
-		self:get_trigger_characters(),
-		ctx.line:sub(ctx.bounds.start_col - 1, ctx.bounds.start_col - 1)
-	)
+	local is_triggered = trigger_length(ctx) > 0
 
 	local insert_command
 
