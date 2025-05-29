@@ -15,8 +15,6 @@ local function trigger_length(ctx)
 	return 0
 end
 
-local symbols
-
 ---@param ctx blink.cmp.Context
 ---@return blink.cmp.CompletionItem
 local function symbol_to_item(symbol, ctx, insert_command)
@@ -57,10 +55,6 @@ function source.new(opts)
 	local self = setmetatable({}, { __index = source })
 	self.opts = opts
 
-	if not symbols then
-		symbols = require("blink-cmp-latex.items")
-	end
-
 	return self
 end
 
@@ -89,7 +83,7 @@ function source:get_completions(ctx, callback)
 	end
 
 	if is_triggered then
-		for _, symbol in pairs(symbols) do
+		for _, symbol in pairs(require("blink-cmp-latex.items")) do
 			local item = symbol_to_item(symbol, ctx, insert_command)
 			table.insert(items, item)
 		end
