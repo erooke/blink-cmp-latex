@@ -94,8 +94,8 @@ function source:get_completions(ctx, callback)
 	-- will append the results to the menu to support streaming results.
 	callback({
 		items = items,
-		is_incomplete_backward = true,
-		is_incomplete_forward = true,
+		is_incomplete_backward = false,
+		is_incomplete_forward = false,
 	})
 
 	-- Return a function which cancels the request
