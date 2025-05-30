@@ -8,8 +8,12 @@ local function trigger_length(ctx)
 		return 1
 	end
 
-	if ctx.line:sub(ctx.bounds.start_col - 2, ctx.bounds.start_col - 1) == "\\^" then
+	if string.find(ctx.line, "^\\%^", ctx.bounds.start_col - 2) then
 		return 2
+	end
+
+	if string.find(ctx.line, "^\\%S/", ctx.bounds.start_col - 3) then
+		return 3
 	end
 
 	return 0
@@ -17,7 +21,7 @@ end
 
 ---@param ctx blink.cmp.Context
 ---@return blink.cmp.CompletionItem
-local function symbol_to_item(symbol, ctx, insert_command)
+local function symbol_to_item(symbol, ctx, insert_command, prefix_len)
 	local new_text = symbol.symbol
 
 	if insert_command then
@@ -39,7 +43,7 @@ local function symbol_to_item(symbol, ctx, insert_command)
 		textEdit = {
 			newText = new_text,
 			range = {
-				start = { line = ctx.cursor[1] - 1, character = ctx.bounds.start_col - trigger_length(ctx) - 1 },
+				start = { line = ctx.cursor[1] - 1, character = ctx.bounds.start_col - prefix_len },
 				["end"] = { line = ctx.cursor[1] - 1, character = ctx.cursor[2] },
 			},
 		},
@@ -60,7 +64,7 @@ end
 
 -- Non-alphanumeric characters that trigger the source
 function source:get_trigger_characters()
-	return { "\\", "^" }
+	return { "\\", "^", "/" }
 end
 
 function source:get_completions(ctx, callback)
@@ -72,7 +76,7 @@ function source:get_completions(ctx, callback)
 	--- @type lsp.CompletionItem[]
 	local items = {}
 
-	local is_triggered = trigger_length(ctx) > 0
+	local prefix_len = trigger_length(ctx)
 
 	local insert_command
 
@@ -82,9 +86,9 @@ function source:get_completions(ctx, callback)
 		insert_command = self.opts.insert_command
 	end
 
-	if is_triggered then
+	if prefix_len > 0 then
 		for _, symbol in pairs(require("blink-cmp-latex.items")) do
-			local item = symbol_to_item(symbol, ctx, insert_command)
+			local item = symbol_to_item(symbol, ctx, insert_command, prefix_len + 1)
 			table.insert(items, item)
 		end
 	end
