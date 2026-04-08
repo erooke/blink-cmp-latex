@@ -1,24 +1,15 @@
+local async = require("blink.cmp.lib.async")
+
 --- @module 'blink.cmp'
 --- @class blink.cmp.Source
 local source = {}
 
 ---@param symbol Symbol
 ---@param ctx blink.cmp.Context
-local function trigger_length(ctx)
-	if ctx.trigger.initial_character == "\\" then
-		return 1
-	end
-
-	if ctx.line:sub(ctx.bounds.start_col - 2, ctx.bounds.start_col - 1) == "\\^" then
-		return 2
-	end
-
-	return 0
-end
-
----@param ctx blink.cmp.Context
+---@param s integer
+---@param e integer
 ---@return blink.cmp.CompletionItem
-local function symbol_to_item(symbol, ctx, insert_command)
+local function symbol_to_item(symbol, ctx, insert_command, s, e)
 	local new_text = symbol.symbol
 
 	if insert_command then
@@ -40,8 +31,8 @@ local function symbol_to_item(symbol, ctx, insert_command)
 		textEdit = {
 			newText = new_text,
 			range = {
-				start = { line = ctx.cursor[1] - 1, character = ctx.bounds.start_col - trigger_length(ctx) - 1 },
-				["end"] = { line = ctx.cursor[1] - 1, character = ctx.cursor[2] },
+				start = { line = ctx.cursor[1] - 1, character = s },
+				["end"] = { line = ctx.cursor[1] - 1, character = e },
 			},
 		},
 	}
@@ -52,56 +43,49 @@ end
 -- `sources.providers.your_provider` table
 function source.new(opts)
 	vim.validate("blink-cmp-latex.opts.insert_command", opts.insert_command, { "boolean", "function" }, true)
-
 	local self = setmetatable({}, { __index = source })
 	self.opts = opts
-
 	return self
 end
 
 -- Non-alphanumeric characters that trigger the source
 function source:get_trigger_characters()
-	return { "\\", "^" }
+	return { "\\", "^", "_", "{", "}", "(", ")", "/", "+", "-" }
 end
 
+local keyword_pattern = [=[.*\zs\\]=] .. [=[[^[:space:]]*]=] .. "$"
+local keyword_regex = vim.regex(keyword_pattern)
+
 function source:get_completions(ctx, callback)
-	-- ctx (context) contains the current keyword, cursor position, bufnr, etc.
+	local task = async.task.empty():map(function()
+		local cursor_before_line = ctx.line:sub(1, ctx.cursor[2])
+		local s, e = keyword_regex:match_str(cursor_before_line)
+		if (not s) or not e then
+			callback()
+		else
+			local insert_command = self.opts.insert_command --[[@as boolean|fun(ctx: blink.cmp.Context):boolean]]
 
-	-- You should never filter items based on the keyword, since blink.cmp will
-	-- do this for you
+			if type(insert_command) == "function" then
+				insert_command = insert_command(ctx)
+			end
 
-	--- @type lsp.CompletionItem[]
-	local items = {}
+			local items = {}
+			for _, symbol in pairs(require("blink-cmp-latex.items")) do
+				local item = symbol_to_item(symbol, ctx, insert_command, s, e)
+				table.insert(items, item)
+			end
 
-	local is_triggered = trigger_length(ctx) > 0
-
-	local insert_command
-
-	if type(self.opts.insert_command) == "function" then
-		insert_command = self.opts.insert_command(ctx)
-	else
-		insert_command = self.opts.insert_command
-	end
-
-	if is_triggered then
-		for _, symbol in pairs(require("blink-cmp-latex.items")) do
-			local item = symbol_to_item(symbol, ctx, insert_command)
-			table.insert(items, item)
+			callback({
+				items = items,
+				is_incomplete_backward = false,
+				is_incomplete_forward = false,
+			})
 		end
+	end)
+
+	return function()
+		task:cancel()
 	end
-
-	-- The callback _MUST_ be called at least once. The first time it's called,
-	-- blink.cmp will show the results in the completion menu. Subsequent calls
-	-- will append the results to the menu to support streaming results.
-	callback({
-		items = items,
-		is_incomplete_backward = false,
-		is_incomplete_forward = false,
-	})
-
-	-- Return a function which cancels the request
-	-- If you have long running requests, it's essential you support cancellation
-	return function() end
 end
 
 -- Before accepting the item or showing documentation, blink.cmp will call this function
