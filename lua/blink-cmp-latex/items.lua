@@ -1,3 +1,8 @@
+---@class Symbol
+---@field symbol string The literal character
+---@field command string The LaTeX/Command string
+
+---@type Symbol[]
 local symbols = {
 	{ symbol = "!", command = "\\exclam" },
 	{ symbol = "#", command = "\\#" },

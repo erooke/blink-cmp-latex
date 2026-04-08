@@ -2,6 +2,7 @@
 --- @class blink.cmp.Source
 local source = {}
 
+---@param symbol Symbol
 ---@param ctx blink.cmp.Context
 local function trigger_length(ctx)
 	if ctx.trigger.initial_character == "\\" then
